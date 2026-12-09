@@ -62,11 +62,11 @@ The fetch wrapper sees the exact JSON the wire will carry, needs no protocol kno
 ### Rewrite rules
 
 - Trigger: `POST` whose URL starts with a resolved endpoint prefix.
-- Detection: DSH `fileHandleText` regex — `[File "<name>" (<n> bytes, sha256:<hex>): verbatim read-only copy saved at "<path>".`
+- Detection: DSH `fileHandleText` regex — the **entire bracket** `[File "<name>" (<n> bytes, sha256:<hex>): verbatim read-only copy saved at "<path>". <instructions>]`. Consuming only up to the first period would leave the trailing imperative (`Read that path with your file tools … read it.]`) in the message; the model obeys that instruction and calls `read` instead of using the natively attached media.
 - Kind by extension: `audioExtensions` → `input_audio` (`data:<mime>;base64,<b64>`), `videoExtensions` → `video_url` (`url` + `fps: 2`, `media_resolution: "default"`).
 - Guards: declared size ≤ `maxBase64Bytes` (50 MB, MiMo limit), file readable, non-empty, actual base64 re-checked.
 - Both string content and array-of-parts content are supported; a message can carry several handles; untouched text segments are preserved verbatim.
-- The original handle text is replaced by the media part plus a short label text part (`[audio "name" (N bytes) attached as input_audio]`).
+- The original handle text (including its trailing instructions) is replaced by the media part plus a short label text part (`[audio "name" (N bytes) attached as input_audio — natively available in this message; listen to it directly instead of reading the file]`), which both labels the attachment and countermands any leftover "read the file" impulse.
 - `endpointOverride` / `apiKeyOverride` apply to every matched request (even without a rewrite); `modelOverride` applies to matched requests with a JSON body, stacking with the rewrite.
 
 ### Failure policy

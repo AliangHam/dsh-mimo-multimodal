@@ -27,6 +27,8 @@ This plugin closes that gap at the HTTP boundary:
 
 Everything else flows through untouched: endpoint, `Authorization` header, retries, streaming SSE parsing, and the rest of the message array. Endpoints that do not resolve to your watched list (other providers on the same host) are never modified.
 
+> **The whole handle is consumed**: DSH appends an imperative after the path (`Read that path with your file tools …`). Replacing only up to the path leaves that instruction behind, and the model obeys it — dropping the native audio to call `read` on the mp3 instead. This plugin replaces the full bracket and states in the label that the content is already attached natively and should be used directly.
+
 **Every rewrite failure falls back to sending the original request unchanged** — a missing file, an oversized payload, or a parse error degrades to the status quo, never to a broken request.
 
 ## Endpoint resolution

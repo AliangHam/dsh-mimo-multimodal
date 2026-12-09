@@ -15,6 +15,7 @@
 3. **所有 Config 字段必须 `.volatile()`**（dsh-settings 只给 volatile 字段出表单），因此 `apply` 里**不能**在启动时快照配置：`readConfig()` 每次请求经 `config.field.get()` 动态读取。`apiKeyOverride` 必须 `.role('secret')`。
 4. **失败即回退**：包装器内任何异常都 catch 后原样发送原请求。绝不允许转换逻辑把请求弄坏。
 5. **modelOverride 与内容改写独立叠加**（先改写、再叠 model）；曾因写反引入过 bug，test.mjs 第 5 项专门守着。
+6. **句柄正则必须吃到收尾的 `]`**。DSH `fileHandleText` 在路径后面还跟一段指令（`Read that path with your file tools … read it.]`）；只匹配到 `saved at "path".` 会让指令残留，模型会执行它——放着原生 `input_audio` 不用反而去调 `read` 工具读 mp3，并声称自己不支持全模态（2026-12 用户实测反馈的根因）。标签文本同时要显式反指令（"natively available … listen to it directly instead of reading the file"）。test.mjs 第 1 项用**逐字节真实的完整句柄**做 fixture，并断言 `file tools` / `Read that path` / `delegation prompt` 三个片段绝不残留。
 
 ## 环境脱敏红线（本仓库是 public 的）
 

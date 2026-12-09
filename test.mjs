@@ -14,11 +14,15 @@ await fs.writeFile(TMP_AUDIO, crypto.randomBytes(256 * 1024));
 const stat = await fs.stat(TMP_AUDIO);
 
 function handleText(name, bytes, filePath) {
+  // Byte-for-byte the text @deepseek-ai/dsh-llm's fileHandleText produces,
+  // including the trailing imperative that must NOT survive the rewrite.
   return (
     `[File ${JSON.stringify(name)} (${bytes} bytes, sha256:deadbeef): ` +
     `verbatim read-only copy saved at ${JSON.stringify(filePath)}. ` +
     `Read that path with your file tools when its contents are needed; ` +
-    `copy it to a writable location before modifying it.]`
+    `copy it to a writable location before modifying it. ` +
+    `When delegating file work, include this saved path in the delegation prompt; ` +
+    `only subagents sharing this execution environment can read it.]`
   );
 }
 
@@ -56,6 +60,15 @@ const raw = Buffer.from(audioPart.input_audio.data.split(',')[1], 'base64');
 assert.equal(raw.length, stat.size, 'base64 decodes to full file bytes');
 assert.ok(parts1.some((p) => p.type === 'text' && p.text.includes('attached as input_audio')), 'label text kept');
 assert.ok(parts1.some((p) => p.type === 'text' && p.text.startsWith('listen:')), 'leading text preserved');
+// Regression: the handle's trailing imperative ("Read that path with your file
+// tools … read it.]") must be consumed too, or the model obeys it and calls
+// read instead of listening to the attached audio.
+const joined1 = parts1.filter((p) => p.type === 'text').map((p) => p.text).join('\n');
+assert.ok(!joined1.includes('file tools'), 'no leftover "file tools" imperative');
+assert.ok(!joined1.includes('Read that path'), 'no leftover path-read instruction');
+assert.ok(!joined1.includes('delegation prompt'), 'no leftover delegation instruction');
+assert.ok(!joined1.includes('read it.]'), 'no orphan closing bracket from the handle');
+assert.ok(joined1.includes('natively available in this message'), 'label tells the model to use the attachment directly');
 console.log(`array content OK (${(raw.length / 1024).toFixed(0)} KiB -> input_audio)`);
 
 // --- 2. string content (DSH joins pure-text messages into one string) ---

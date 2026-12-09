@@ -45,9 +45,12 @@ const VIDEO_MIME = {
   mov: 'video/quicktime',
 };
 
-/** fileHandleText from @deepseek-ai/dsh-llm:
- *  [File "name" (12345 bytes, sha256:abcdef12): verbatim read-only copy saved at "/path". ...] */
-const FILE_HANDLE_PATTERN = '\\[File ("(?:[^"\\\\]|\\\\.)*") \\((\\d+) bytes, sha256:[0-9a-f]+\\): verbatim read-only copy saved at ("(?:[^"\\\\]|\\\\.)*")\\.';
+/** fileHandleText from @deepseek-ai/dsh-llm — the WHOLE bracket, including the
+ *  trailing imperative "Read that path with your file tools ... read it.]":
+ *  [File "name" (12345 bytes, sha256:abcdef12): verbatim read-only copy saved at "/path". <instructions>]
+ *  Consuming only up to the first period leaves that imperative behind and the
+ *  model obeys it — calling read instead of listening to the attached audio. */
+const FILE_HANDLE_PATTERN = '\\[File ("(?:[^"\\\\]|\\\\.)*") \\((\\d+) bytes, sha256:[0-9a-f]+\\): verbatim read-only copy saved at ("(?:[^"\\\\]|\\\\.)*")\\.[^\\]]*\\]';
 
 /** Every tunable field is `.volatile()` so the Settings form can edit it live. */
 export const Config = z.object({
@@ -204,7 +207,10 @@ async function rewriteText(text, cfg) {
     if (kind === 'audio') {
       const mime = AUDIO_MIME[extension] ?? 'application/octet-stream';
       segments.push({ type: 'input_audio', input_audio: { data: `data:${mime};base64,${base64}` } });
-      segments.push({ type: 'text', text: `[${label} attached as input_audio]` });
+      segments.push({
+        type: 'text',
+        text: `[${label} attached as input_audio — natively available in this message; listen to it directly instead of reading the file]`,
+      });
     } else {
       const mime = VIDEO_MIME[extension] ?? 'application/octet-stream';
       segments.push({
@@ -213,7 +219,10 @@ async function rewriteText(text, cfg) {
         fps: 2,
         media_resolution: 'default',
       });
-      segments.push({ type: 'text', text: `[${label} attached as video_url]` });
+      segments.push({
+        type: 'text',
+        text: `[${label} attached as video_url — natively available in this message; watch it directly instead of reading the file]`,
+      });
     }
     cursor = match.index + match[0].length;
     changed = true;
