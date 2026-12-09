@@ -1,6 +1,6 @@
 {
-  "name": "@local/mimo-multimodal",
-  "version": "1.2.1",
+  "name": "@local/dsh-mimo-multimodal",
+  "version": "1.2.2",
   "private": true,
   "type": "module",
   "dependencies": {

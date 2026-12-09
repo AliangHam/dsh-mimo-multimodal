@@ -1,4 +1,4 @@
-// Offline test for @local/mimo-multimodal: wraps a fake fetch and asserts the
+// Offline test for @local/dsh-mimo-multimodal: wraps a fake fetch and asserts the
 // outbound body carries MiMo input_audio / video_url parts. Self-contained:
 // the audio fixture is generated in the OS temp dir, and no real endpoint,
 // credential, or personal path appears anywhere.
@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { apply, transformRequestBody } from './index.js';
 
-const TMP_AUDIO = path.join(os.tmpdir(), `mimo-multimodal-test-${process.pid}.mp3`);
+const TMP_AUDIO = path.join(os.tmpdir(), `dsh-mimo-multimodal-test-${process.pid}.mp3`);
 await fs.writeFile(TMP_AUDIO, crypto.randomBytes(256 * 1024));
 const stat = await fs.stat(TMP_AUDIO);
 

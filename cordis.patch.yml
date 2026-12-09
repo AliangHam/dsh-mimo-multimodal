@@ -1,6 +1,6 @@
 - insert:
-    - id: mimo-multimodal
-      name: '@local/mimo-multimodal'
+    - id: dsh-mimo-multimodal
+      name: '@local/dsh-mimo-multimodal'
       config:
         enabled: true
         endpoints: []

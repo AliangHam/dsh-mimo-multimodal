@@ -4,7 +4,7 @@
 
 ## 项目状态
 
-- 包名 `@local/mimo-multimodal`，GitHub 仓库 `AliangHam/dsh-mimo-multimodal`（public）。
+- 包名 `@local/dsh-mimo-multimodal`，GitHub 仓库 `AliangHam/dsh-mimo-multimodal`（public）。
 - 功能：DSH 的音频/视频附件在 HTTP 边界被改写为 MiMo 原生 `input_audio` / `video_url`，其余请求原样透传。
 - 当前版本见 `package.json`；发布流程见下方「发布清单」。
 
@@ -50,7 +50,7 @@ plugin_manager: remove_bundle → install_bundle（target = 本包目录）
 激活验证：
 
 1. 读 `/tmp/dsh-mimo-multimodal-endpoints.json` —— 应出现本机 provider 的真实地址（auto 模式）；
-2. Host 日志出现 `[mimo-multimodal] active (auto): ...`。
+2. Host 日志出现 `[dsh-mimo-multimodal] active (auto): ...`。
 
 ## 发布清单
 

@@ -71,7 +71,7 @@ The fetch wrapper sees the exact JSON the wire will carry, needs no protocol kno
 
 ### Failure policy
 
-Any throw inside the wrapper is caught, logged (`[mimo-multimodal] rewrite skipped:`), and the **original** `(input, init)` is sent. Non-matching endpoints, `enabled: false`, GET requests, `Request`-object bodies: untouched.
+Any throw inside the wrapper is caught, logged (`[dsh-mimo-multimodal] rewrite skipped:`), and the **original** `(input, init)` is sent. Non-matching endpoints, `enabled: false`, GET requests, `Request`-object bodies: untouched.
 
 ## Configuration schema
 

@@ -57,10 +57,10 @@ DSH 会把所有非图片附件降级成一行纯文本句柄（只记录存储�
 git clone https://github.com/AliangHam/dsh-mimo-multimodal.git
 ```
 
-然后用 `plugin_manager` → `install_bundle` 安装克隆出的目录（target 填包目录）。bundle patch 插入一条 `mimo-multimodal` 配置行，默认值开箱即用（`endpoints` 留空 = 自动收集）。激活时 Host 日志打印：
+然后用 `plugin_manager` → `install_bundle` 安装克隆出的目录（target 填包目录）。bundle patch 插入一条 `dsh-mimo-multimodal` 配置行，默认值开箱即用（`endpoints` 留空 = 自动收集）。激活时 Host 日志打印：
 
 ```
-[mimo-multimodal] active (auto): https://your-provider.example/v1
+[dsh-mimo-multimodal] active (auto): https://your-provider.example/v1
 ```
 
 ## 配置

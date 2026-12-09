@@ -380,7 +380,7 @@ export function apply(ctx, config) {
       if (nextUrl !== url || nextInit !== init) return original(nextUrl, nextInit);
     } catch (error) {
       console.warn(
-        '[mimo-multimodal] rewrite skipped:',
+        '[dsh-mimo-multimodal] rewrite skipped:',
         error instanceof Error ? error.message : String(error),
       );
     }
@@ -401,6 +401,6 @@ export function apply(ctx, config) {
   const mode = initial.endpoints.length > 0 ? 'explicit' : 'auto';
   if (mode === 'auto') void writeDiagnostics(initialEndpoints, 'auto');
   console.log(
-    `[mimo-multimodal] active (${mode}): ${initialEndpoints.join(', ') || 'no endpoints resolved yet'}`,
+    `[dsh-mimo-multimodal] active (${mode}): ${initialEndpoints.join(', ') || 'no endpoints resolved yet'}`,
   );
 }

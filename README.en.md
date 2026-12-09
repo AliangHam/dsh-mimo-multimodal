@@ -57,10 +57,10 @@ Verified against the official docs: [audio understanding](https://mimo.mi.com/do
 git clone https://github.com/AliangHam/dsh-mimo-multimodal.git
 ```
 
-Then install the cloned directory as a bundle with `plugin_manager` → `install_bundle` (target: the package directory). The bundle patch inserts one row, `mimo-multimodal`, whose defaults work out of the box (empty `endpoints` = auto-collect). On activation the Host logs:
+Then install the cloned directory as a bundle with `plugin_manager` → `install_bundle` (target: the package directory). The bundle patch inserts one row, `dsh-mimo-multimodal`, whose defaults work out of the box (empty `endpoints` = auto-collect). On activation the Host logs:
 
 ```
-[mimo-multimodal] active (auto): https://your-provider.example/v1
+[dsh-mimo-multimodal] active (auto): https://your-provider.example/v1
 ```
 
 ## Configuration
