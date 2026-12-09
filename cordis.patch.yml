@@ -3,8 +3,7 @@
       name: '@local/mimo-multimodal'
       config:
         enabled: true
-        endpoints:
-          - "https://tp.breyan.top/v1"
+        endpoints: []
         endpointOverride: ""
         apiKeyOverride: ""
         modelOverride: ""

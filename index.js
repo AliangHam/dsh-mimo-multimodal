@@ -4,24 +4,50 @@
  * DSH projects every attached non-image file into a stable handle text that
  * names the stored read-only copy, so the model only ever sees a path. This
  * plugin wraps `globalThis.fetch` and, for POSTs heading to one of the
- * configured endpoints, rewrites those handle texts for audio and video
+ * resolved endpoints, rewrites those handle texts for audio and video
  * attachments into MiMo-native content parts:
  *
  *   audio -> { type: "input_audio", input_audio: { data: "data:<mime>;base64,..." } }
  *   video -> { type: "video_url", video_url: { url: ... }, fps, media_resolution }
  *
- * The endpoint, credentials, headers, retries, and SSE parsing of the
- * existing provider route stay untouched; optional overrides may redirect a
- * matched request to another address, key, or model id. Every rewrite
- * failure falls back to sending the original request unchanged.
+ * Endpoints resolve from the plugin config first; when `endpoints` is empty
+ * the plugin collects every `api: openai-completions` route's `baseURL` from
+ * the live profile configuration (the `llm-pi-ai` entry), so a fresh clone
+ * reuses the provider addresses you already configured. The endpoint,
+ * credentials, headers, retries, and SSE parsing of the existing route stay
+ * untouched; optional overrides may redirect a matched request to another
+ * address, key, or model id. Every rewrite failure falls back to sending the
+ * original request unchanged.
  */
 import fs from 'node:fs/promises';
 import z from '@deepseek-ai/schemastery';
 
-const DEFAULT_ENDPOINTS = ['https://tp.breyan.top/v1'];
+const DEFAULT_ENDPOINTS = []; // Empty = auto-collect from configured providers.
 const DEFAULT_AUDIO_EXTENSIONS = ['mp3', 'wav', 'flac', 'm4a', 'ogg'];
 const DEFAULT_VIDEO_EXTENSIONS = ['mp4'];
 const DEFAULT_MAX_BASE64_BYTES = 52428800; // MiMo accepts at most 50 MB of base64 text.
+const DIAGNOSTICS_PATH = '/tmp/dsh-mimo-multimodal-endpoints.json';
+const PI_AI_ENTRY_ID = 'llm-pi-ai';
+const PI_AI_PACKAGE = '@deepseek-ai/dsh-llm-pi-ai';
+
+const AUDIO_MIME = {
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+  flac: 'audio/flac',
+  m4a: 'audio/mp4',
+  ogg: 'audio/ogg',
+  oga: 'audio/ogg',
+  aac: 'audio/aac',
+};
+const VIDEO_MIME = {
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  mov: 'video/quicktime',
+};
+
+/** fileHandleText from @deepseek-ai/dsh-llm:
+ *  [File "name" (12345 bytes, sha256:abcdef12): verbatim read-only copy saved at "/path". ...] */
+const FILE_HANDLE_PATTERN = '\\[File ("(?:[^"\\\\]|\\\\.)*") \\((\\d+) bytes, sha256:[0-9a-f]+\\): verbatim read-only copy saved at ("(?:[^"\\\\]|\\\\.)*")\\.';
 
 /** Every tunable field is `.volatile()` so the Settings form can edit it live. */
 export const Config = z.object({
@@ -32,7 +58,9 @@ export const Config = z.object({
     .volatile(),
   endpoints: z
     .array(z.string())
-    .description('匹配的 API 地址前缀：只有发往这些地址的请求才会被改写')
+    .description(
+      '匹配的 API 地址前缀；留空 = 自动复用 profile 里已有 openai-completions provider 的地址',
+    )
     .default(DEFAULT_ENDPOINTS)
     .volatile(),
   endpointOverride: z
@@ -97,25 +125,6 @@ function readConfig(config) {
   return out;
 }
 
-const AUDIO_MIME = {
-  mp3: 'audio/mpeg',
-  wav: 'audio/wav',
-  flac: 'audio/flac',
-  m4a: 'audio/mp4',
-  ogg: 'audio/ogg',
-  oga: 'audio/ogg',
-  aac: 'audio/aac',
-};
-const VIDEO_MIME = {
-  mp4: 'video/mp4',
-  webm: 'video/webm',
-  mov: 'video/quicktime',
-};
-
-/** fileHandleText from @deepseek-ai/dsh-llm:
- *  [File "name" (12345 bytes, sha256:abcdef12): verbatim read-only copy saved at "/path". ...] */
-const FILE_HANDLE_PATTERN = '\\[File ("(?:[^"\\\\]|\\\\.)*") \\((\\d+) bytes, sha256:[0-9a-f]+\\): verbatim read-only copy saved at ("(?:[^"\\\\]|\\\\.)*")\\.';
-
 function normalize(config) {
   const c = config !== null && typeof config === 'object' ? config : {};
   const extensionList = (value, fallback) => {
@@ -126,17 +135,18 @@ function normalize(config) {
     return [...new Set(list)];
   };
   const text = (value) => (typeof value === 'string' ? value.trim() : '');
+  const endpointList = Array.isArray(c.endpoints)
+    ? [
+        ...new Set(
+          c.endpoints
+            .filter((entry) => typeof entry === 'string' && entry.trim() !== '')
+            .map((entry) => entry.trim().replace(/\/+$/, '')),
+        ),
+      ]
+    : DEFAULT_ENDPOINTS;
   return {
     enabled: typeof c.enabled === 'boolean' ? c.enabled : true,
-    endpoints: Array.isArray(c.endpoints)
-      ? [
-          ...new Set(
-            c.endpoints
-              .filter((entry) => typeof entry === 'string' && entry.trim() !== '')
-              .map((entry) => entry.trim().replace(/\/+$/, '')),
-          ),
-        ]
-      : DEFAULT_ENDPOINTS,
+    endpoints: endpointList,
     endpointOverride: text(c.endpointOverride).replace(/\/+$/, ''),
     apiKeyOverride: text(c.apiKeyOverride),
     modelOverride: text(c.modelOverride),
@@ -149,10 +159,8 @@ function normalize(config) {
   };
 }
 
-/**
- * Rewrite one text string's file-handle occurrences into MiMo media parts.
- * @returns the replacement part list, or null when nothing converted.
- */
+/** Rewrite one text string's file-handle occurrences into MiMo media parts.
+ *  @returns the replacement part list, or null when nothing converted. */
 async function rewriteText(text, cfg) {
   if (!text.includes('[File ')) return null;
   const regex = new RegExp(FILE_HANDLE_PATTERN, 'g');
@@ -274,17 +282,81 @@ function applyModelOverride(text, model) {
   return null;
 }
 
+/**
+ * Collect the base URLs of every configured `openai-completions` route that
+ * serves at least one MiMo model, so an empty `endpoints` list reuses the
+ * provider addresses the profile already declares. Non-MiMo OpenAI-compatible
+ * routes are excluded on purpose: they would receive parts they cannot parse.
+ * @returns normalized base URLs without a trailing slash.
+ */
+function collectAutoEndpoints(ctx) {
+  try {
+    const editor = typeof ctx?.get === 'function' ? ctx.get('configEditor') : undefined;
+    if (editor === undefined || typeof editor.configuration !== 'function') return [];
+    const urls = new Set();
+    for (const row of editor.configuration() ?? []) {
+      const options = row?.entry?.options;
+      if (options?.id !== PI_AI_ENTRY_ID && options?.name !== PI_AI_PACKAGE) continue;
+      const merged = { ...(row?.inherited ?? {}), ...(row?.override ?? {}) };
+      const providers = merged.providers;
+      if (providers === null || typeof providers !== 'object') continue;
+      for (const profile of Object.values(providers)) {
+        if (profile === null || typeof profile !== 'object') continue;
+        if (profile.api !== 'openai-completions') continue;
+        if (typeof profile.baseURL !== 'string' || profile.baseURL.trim() === '') continue;
+        const models = Array.isArray(profile.models) ? profile.models : [];
+        if (!models.some((model) => typeof model?.id === 'string' && /mimo/i.test(model.id))) continue;
+        urls.add(profile.baseURL.trim().replace(/\/+$/, ''));
+      }
+    }
+    return [...urls];
+  } catch {
+    return [];
+  }
+}
+
+/** Best-effort diagnostics so users can see which endpoints resolved. */
+async function writeDiagnostics(endpoints, mode) {
+  try {
+    await fs.writeFile(
+      DIAGNOSTICS_PATH,
+      `${JSON.stringify({ at: new Date().toISOString(), mode, endpoints }, null, 2)}\n`,
+      'utf8',
+    );
+  } catch {
+    // Diagnostics are optional; never fail activation over them.
+  }
+}
+
 export function apply(ctx, config) {
   const original = globalThis.fetch;
   if (typeof original !== 'function') return;
 
+  let autoEndpoints = null;
+  const resolveEndpoints = (cfg) => {
+    if (cfg.endpoints.length > 0) return cfg.endpoints;
+    if (autoEndpoints === null) {
+      autoEndpoints = collectAutoEndpoints(ctx);
+      void writeDiagnostics(autoEndpoints, 'auto');
+    }
+    return autoEndpoints;
+  };
+  const invalidate = () => {
+    autoEndpoints = null;
+  };
+  if (typeof ctx?.on === 'function') {
+    ctx.on('llm/adapters-updated', invalidate);
+    ctx.on('app-boot/config-reload', invalidate);
+  }
+
   const wrapped = async function mimoMultimodalFetch(input, init) {
     const cfg = normalize(readConfig(config));
-    if (!cfg.enabled || cfg.endpoints.length === 0) return original(input, init);
+    if (!cfg.enabled) return original(input, init);
     const url = typeof input === 'string' ? input : '';
     const method = String(init?.method ?? 'GET').toUpperCase();
     if (method !== 'POST' || url === '') return original(input, init);
-    const hit = cfg.endpoints.find((prefix) => url.startsWith(prefix));
+    const endpoints = resolveEndpoints(cfg);
+    const hit = endpoints.find((prefix) => url.startsWith(prefix));
     if (hit === undefined) return original(input, init);
     try {
       let nextUrl = url;
@@ -318,10 +390,17 @@ export function apply(ctx, config) {
   globalThis.fetch = wrapped;
   ctx.effect(() => () => {
     if (globalThis.fetch === wrapped) globalThis.fetch = original;
+    if (typeof ctx.off === 'function') {
+      ctx.off('llm/adapters-updated', invalidate);
+      ctx.off('app-boot/config-reload', invalidate);
+    }
   });
+
   const initial = normalize(readConfig(config));
+  const initialEndpoints = resolveEndpoints(initial);
+  const mode = initial.endpoints.length > 0 ? 'explicit' : 'auto';
+  if (mode === 'auto') void writeDiagnostics(initialEndpoints, 'auto');
   console.log(
-    `[mimo-multimodal] active for ${initial.endpoints.join(', ')}` +
-      (initial.endpointOverride !== '' ? ` -> ${initial.endpointOverride}` : ''),
+    `[mimo-multimodal] active (${mode}): ${initialEndpoints.join(', ') || 'no endpoints resolved yet'}`,
   );
 }
