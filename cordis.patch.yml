@@ -1,0 +1,19 @@
+- insert:
+    - id: mimo-multimodal
+      name: '@local/mimo-multimodal'
+      config:
+        enabled: true
+        endpoints:
+          - "https://tp.breyan.top/v1"
+        endpointOverride: ""
+        apiKeyOverride: ""
+        modelOverride: ""
+        audioExtensions:
+          - mp3
+          - wav
+          - flac
+          - m4a
+          - ogg
+        videoExtensions:
+          - mp4
+        maxBase64Bytes: 52428800

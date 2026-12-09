@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "MiMo 多模态直传",
+    "description": "把附加的音频和视频按 MiMo 原生 input_audio / video_url 格式发往现有端点，复用原有路由、地址和密钥；可在配置中覆盖地址与密钥。"
+  }
+}

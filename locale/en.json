@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "MiMo multimodal passthrough",
+    "description": "Sends attached audio and video to MiMo-compatible endpoints as native input_audio and video_url content parts, reusing the existing provider route, address, and credentials unless an override is configured."
+  }
+}
